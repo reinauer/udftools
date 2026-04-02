@@ -41,9 +41,13 @@
 #include <limits.h>
 #include <dirent.h>
 #include <sys/ioctl.h>
+#ifdef __linux__
 #include <linux/fs.h>
 #include <linux/fd.h>
 #include <sys/sysmacros.h>
+#elif defined(__APPLE__)
+#include <sys/disk.h>
+#endif
 
 #include "mkudffs.h"
 #include "defaults.h"
@@ -72,6 +76,10 @@ static uint32_t get_blocks(int fd, int blocksize, uint32_t opt_blocks)
 #ifdef FDGETPRM
 	struct floppy_struct this_floppy;
 #endif
+#ifdef __APPLE__
+	uint32_t dk_block_size;
+	uint64_t dk_block_count;
+#endif
 	struct stat buf;
 
 	if (opt_blocks)
@@ -80,6 +88,12 @@ static uint32_t get_blocks(int fd, int blocksize, uint32_t opt_blocks)
 	if (fd <= 0)
 		return 0;
 
+#ifdef __APPLE__
+	if (ioctl(fd, DKIOCGETBLOCKSIZE, &dk_block_size) >= 0 &&
+	    ioctl(fd, DKIOCGETBLOCKCOUNT, &dk_block_count) >= 0)
+		blocks = (uint64_t)dk_block_size * dk_block_count / blocksize;
+	else
+#endif
 #ifdef BLKGETSIZE64
 	if (ioctl(fd, BLKGETSIZE64, &size64) >= 0)
 		blocks = size64 / blocksize;
@@ -128,11 +142,20 @@ static uint32_t get_blocks(int fd, int blocksize, uint32_t opt_blocks)
 
 static void detect_blocksize(int fd, struct udf_disc *disc, int *blocksize)
 {
-#ifdef BLKSSZGET
+#if defined(BLKSSZGET) || defined(__APPLE__)
 	int size;
 
+#ifdef __APPLE__
+	{
+		uint32_t dk_size;
+		if (ioctl(fd, DKIOCGETBLOCKSIZE, &dk_size) != 0 || dk_size <= 0)
+			return;
+		size = dk_size;
+	}
+#else
 	if (ioctl(fd, BLKSSZGET, &size) != 0 || size <= 0)
 		return;
+#endif
 
 	if (!disc->blkssz)
 		disc->blkssz = size;

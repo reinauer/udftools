@@ -31,8 +31,12 @@
 #include <sys/types.h>
 #include <unistd.h>
 
-#include <linux/fs.h>
 #include <sys/ioctl.h>
+#ifdef __linux__
+#include <linux/fs.h>
+#elif defined(__APPLE__)
+#include <sys/disk.h>
+#endif
 
 #include "libudffs.h"
 #include "options.h"
@@ -46,9 +50,20 @@ static uint64_t get_size(int fd)
 
 	if (fstat(fd, &st) == 0)
 	{
+#ifdef __linux__
 		if (S_ISBLK(st.st_mode) && ioctl(fd, BLKGETSIZE64, &size) == 0)
 			return size;
-		else if (S_ISREG(st.st_mode))
+#elif defined(__APPLE__)
+		if (S_ISBLK(st.st_mode) || S_ISCHR(st.st_mode))
+		{
+			uint32_t block_size;
+			uint64_t block_count;
+			if (ioctl(fd, DKIOCGETBLOCKSIZE, &block_size) == 0 &&
+			    ioctl(fd, DKIOCGETBLOCKCOUNT, &block_count) == 0)
+				return (uint64_t)block_size * block_count;
+		}
+#endif
+		if (S_ISREG(st.st_mode))
 			return st.st_size;
 	}
 
@@ -72,8 +87,15 @@ static int get_sector_size(int fd)
 {
 	int size;
 
+#ifdef __linux__
 	if (ioctl(fd, BLKSSZGET, &size) != 0)
 		return 0;
+#elif defined(__APPLE__)
+	if (ioctl(fd, DKIOCGETBLOCKSIZE, &size) != 0)
+		return 0;
+#else
+	return 0;
+#endif
 
 	if (size < 512 || size > 32768 || (size & (size - 1)))
 	{
@@ -779,7 +801,11 @@ int main(int argc, char *argv[])
 		printf("Synchronizing...\n");
 		if (!(disc.flags & FLAG_NO_WRITE))
 		{
+#ifdef __APPLE__
+			if (fcntl(fd, F_FULLFSYNC) != 0)
+#else
 			if (fdatasync(fd) != 0)
+#endif
 			{
 				fprintf(stderr, "%s: Error: Synchronization to device '%s' failed: %s\n", appname, filename, strerror(errno));
 				exit(1);

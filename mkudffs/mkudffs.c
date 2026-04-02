@@ -40,7 +40,9 @@
 #include <sys/time.h>
 #include <errno.h>
 #include <sys/ioctl.h>
+#ifdef __linux__
 #include <linux/hdreg.h>
+#endif
 
 #include "mkudffs.h"
 #include "file.h"
@@ -614,7 +616,9 @@ static void fill_mbr(struct udf_disc *disc, struct mbr *mbr, uint32_t start)
 	struct mbr old_mbr;
 	uint64_t lba_blocks;
 	struct stat st;
+#ifdef __linux__
 	struct hd_geometry geometry;
+#endif
 	unsigned int heads, sectors;
 	struct mbr_partition *mbr_partition;
 	unsigned int blkssz = disc->blkssz ? disc->blkssz : 512;
@@ -643,12 +647,14 @@ static void fill_mbr(struct udf_disc *disc, struct mbr *mbr, uint32_t start)
 
 	lba_blocks = ((uint64_t)disc->blocks * disc->blocksize + blkssz - 1) / blkssz;
 
+#ifdef __linux__
 	if (fd >= 0 && fstat(fd, &st) == 0 && S_ISBLK(st.st_mode) && ioctl(fd, HDIO_GETGEO, &geometry) == 0)
 	{
 		heads = geometry.heads;
 		sectors = geometry.sectors;
 	}
 	else
+#endif
 	{
 		/* Use LBA-Assist Translation for calculating CHS when disk geometry is not available */
 		sectors = 63;

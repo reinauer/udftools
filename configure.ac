@@ -41,6 +41,12 @@ AC_SUBST(LTLIBOBJS)
 
 AM_CONDITIONAL(USE_READLINE, test "$readline_found" = "yes")
 
-AC_CONFIG_FILES(Makefile libudffs/Makefile mkudffs/Makefile cdrwtool/Makefile pktsetup/Makefile udffsck/Makefile udfinfo/Makefile udflabel/Makefile wrudf/Makefile doc/Makefile)
+dnl Check for Linux-only tools (cdrwtool, pktsetup, wrudf depend on linux/cdrom.h)
+AC_CHECK_HEADER([linux/cdrom.h], [have_linux_cdrom=yes], [have_linux_cdrom=no])
+AM_CONDITIONAL(LINUX_TOOLS, [test "$have_linux_cdrom" = "yes"])
+
+AC_CONFIG_FILES(Makefile libudffs/Makefile mkudffs/Makefile udffsck/Makefile udfinfo/Makefile udflabel/Makefile doc/Makefile)
+AS_IF([test "$have_linux_cdrom" = "yes"],
+  [AC_CONFIG_FILES(cdrwtool/Makefile pktsetup/Makefile wrudf/Makefile)])
 
 AC_OUTPUT

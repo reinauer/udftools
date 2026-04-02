@@ -40,7 +40,9 @@
 #include <sys/stat.h>
 #include <sys/types.h>
 #include <sys/ioctl.h>
+#ifdef __linux__
 #include <linux/cdrom.h>
+#endif
 
 #include "mkudffs.h"
 #include "defaults.h"
@@ -741,6 +743,7 @@ void parse_args(int argc, char *argv[], struct udf_disc *disc, char **device, in
 		 * pktcdvd.ko accepts only these ioctls:
 		 * CDROMEJECT CDROMMULTISESSION CDROMREADTOCENTRY
 		 * CDROM_LAST_WRITTEN CDROM_SEND_PACKET SCSI_IOCTL_SEND_COMMAND */
+#ifdef __linux__
 		if (fd >= 0 && fstat(fd, &st) == 0 && S_ISBLK(st.st_mode) && ioctl(fd, CDROM_LAST_WRITTEN, &last) == 0)
 		{
 			struct cdrom_generic_command cgc;
@@ -808,6 +811,7 @@ void parse_args(int argc, char *argv[], struct udf_disc *disc, char **device, in
 				}
 			}
 		}
+#endif
 
 		if (fd >= 0)
 			close(fd);

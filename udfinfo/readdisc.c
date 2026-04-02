@@ -29,8 +29,10 @@
 #include <sys/types.h>
 #include <unistd.h>
 
-#include <linux/cdrom.h>
 #include <sys/ioctl.h>
+#ifdef __linux__
+#include <linux/cdrom.h>
+#endif
 
 #include "libudffs.h"
 #include "readdisc.h"
@@ -349,16 +351,20 @@ static int detect_udf(int fd, struct udf_disc *disc)
 	int found_vrs = 0;
 	uint64_t start = 0;
 	uint64_t last = 0;
+#ifdef __linux__
 	long last_written;
-	struct stat st;
 	struct cdrom_multisession multisession;
+#endif
+	struct stat st;
 
 	if (disc->start_block == (uint32_t)-1)
 	{
+#ifdef __linux__
 		memset(&multisession, 0, sizeof(multisession));
 		multisession.addr_format = CDROM_LBA;
 		if (fstat(fd, &st) == 0 && S_ISBLK(st.st_mode) && ioctl(fd, CDROMMULTISESSION, &multisession) == 0 && multisession.xa_flag)
 			start = (uint64_t)multisession.addr.lba * (disc->blkssz ? disc->blkssz : 2048);
+#endif
 		if (!start)
 			disc->start_block = 0;
 	}
@@ -367,8 +373,10 @@ static int detect_udf(int fd, struct udf_disc *disc)
 	{
 		if (disc->vat_block)
 			disc->last_block = disc->vat_block;
+#ifdef __linux__
 		else if (fstat(fd, &st) == 0 && S_ISBLK(st.st_mode) && ioctl(fd, CDROM_LAST_WRITTEN, &last_written) == 0)
 			last = (uint64_t)last_written * (disc->blkssz ? disc->blkssz : 2048);
+#endif
 		else
 			last = (uint64_t)-1;
 	}
